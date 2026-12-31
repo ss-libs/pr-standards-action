@@ -206,12 +206,24 @@ async function getChangedFileContents(files, extraPaths = [], headSha = 'HEAD') 
   for (const file of requestedFiles.values()) {
     const filePath = file.path;
 
+    // A file the PR deletes has no content at the head; say so instead of failing to read it.
+    if (file.changeType === 'DELETED') {
+      fileContents[filePath] = {
+        content: '[Deleted in this PR]',
+        additions: file.additions,
+        deletions: file.deletions,
+        ignoredRanges: null,
+      };
+      continue;
+    }
+
     // Only get contents for source files, skip large files and non-source files
     if (shouldIncludeFile(filePath)) {
       try {
         const content = execFileSync('git', ['show', `${headSha}:${filePath}`], {
           encoding: 'utf8',
           maxBuffer: 5 * 1024 * 1024,
+          stdio: ['ignore', 'pipe', 'pipe'],
         });
 
         // Filter out ignored sections
@@ -410,6 +422,25 @@ function getDirectoryStructure() {
 }
 
 /**
+ * The text of a Messages API response: every `text` block joined, in order. A response can start with
+ * other blocks (e.g. `thinking`), or carry no text at all (a refusal, or `max_tokens` before any text);
+ * the latter fails with what came back instead of handing `undefined` to the parser.
+ */
+function responseText(responseBody) {
+  const blocks = Array.isArray(responseBody?.content) ? responseBody.content : [];
+  const text = blocks
+    .filter(block => block?.type === 'text' && typeof block.text === 'string')
+    .map(block => block.text)
+    .join('\n')
+    .trim();
+  if (!text) {
+    const types = blocks.map(block => block?.type || 'unknown').join(', ') || 'none';
+    throw new Error(`The model returned no text (stop_reason: ${responseBody?.stop_reason || 'unknown'}; content blocks: ${types})`);
+  }
+  return text;
+}
+
+/**
  * Call Claude Opus to analyze the PR
  */
 async function analyzeWithClaude(prDetails, diff, fileContents, relatedFiles, patterns, modelId, reviewThreads, resolvedThreads = [], incrementalDiff = null, isReReview = false) {
@@ -446,7 +477,7 @@ async function analyzeWithClaude(prDetails, diff, fileContents, relatedFiles, pa
     const response = await client.send(command);
     const responseBody = JSON.parse(new TextDecoder().decode(response.body));
 
-    return responseBody.content[0].text;
+    return responseText(responseBody);
   } catch (error) {
     console.error('Error calling Bedrock:', error);
     console.error(`Model ID used: ${modelId}`);
@@ -1585,4 +1616,8 @@ async function main() {
   }
 }
 
-main();
+if (require.main === module) {
+  main();
+}
+
+module.exports = { responseText };

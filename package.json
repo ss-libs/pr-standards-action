@@ -4,7 +4,7 @@
   "description": "GitHub Action for automated PR code review against team standards using Claude AI",
   "main": "scripts/action-entrypoint.js",
   "scripts": {
-    "test": "echo \"No tests yet\" && exit 0"
+    "test": "node --test test/*.test.js"
   },
   "keywords": [
     "github-action",
