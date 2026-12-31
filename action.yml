@@ -29,7 +29,7 @@ inputs:
   model-id:
     description: 'Claude model ID or inference profile ARN'
     required: false
-    default: 'arn:aws:bedrock:us-east-1:257394448189:inference-profile/us.anthropic.claude-opus-4-6-v1'
+    default: 'arn:aws:bedrock:us-east-1:257394448189:inference-profile/us.anthropic.claude-opus-5-5'
   standards-file:
     description: 'Path to custom standards file (relative to repo root)'
     required: false
